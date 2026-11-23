@@ -4,26 +4,12 @@ x-logging: &default-logging
     max-size: "60m"
     max-file: "1"
 
+# The database is another stack's Postgres (PQTutela's "db"); this project
+# runs only the service. Once, in that Postgres:
+#   CREATE ROLE notify LOGIN PASSWORD '...';
+#   CREATE DATABASE notify OWNER notify;
+# notify-service creates its tables itself on start.
 services:
-  notify-db:
-    image: postgres:16-alpine
-    container_name: notify-db
-    logging: *default-logging
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: notify
-      POSTGRES_PASSWORD: "${NOTIFY_DB_PASSWORD:?NOTIFY_DB_PASSWORD is required}"
-      POSTGRES_DB: notify
-    volumes:
-      - notify-db:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U notify -d notify"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - internal
-
   notify-service:
     image: ghcr.io/calvin-telemagic/notify-service:${VERSION:-latest}
     build:
@@ -34,10 +20,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: "postgresql://notify:${NOTIFY_DB_PASSWORD}@notify-db:5432/notify"
-    depends_on:
-      notify-db:
-        condition: service_healthy
+      DATABASE_URL: "${DATABASE_URL:?DATABASE_URL is required, e.g. postgresql://notify:...@db:5432/notify}"
     # Internal only: bind to a private address, never a public one. Jasmin
     # must reach it here for delivery receipts (DLR_BASE_URL).
     ports:
@@ -45,16 +28,17 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    # Callers in other compose projects on this host join "notify_net" and reach
-    # the service as http://notify-service:8000.
     networks:
-      - internal
+      # Callers in other compose projects on this host join notify_net and
+      # reach the service as http://notify-service:8000.
       - notify_net
-
-volumes:
-  notify-db:
+      # The database's network, created by that stack (PQTutela: only its db
+      # is on it). Start that stack's db first: docker compose up -d db
+      - db_net
 
 networks:
-  internal:
   notify_net:
     name: notify_net
+  db_net:
+    name: "${DB_NETWORK:-pqtutela_db_net}"
+    external: true

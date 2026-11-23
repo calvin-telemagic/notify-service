@@ -122,19 +122,20 @@ Jasmin must be able to reach `DLR_BASE_URL`, so bind the port (`NOTIFY_BIND`) to
 
 ## Configuration
 
-See `.env.example`: `NOTIFY_DB_PASSWORD`, `CONFIG_ENCRYPTION_KEY`, `DLR_BASE_URL`, `NOTIFY_BIND`/`NOTIFY_PORT`, `MESSAGE_RETENTION_DAYS`, `ALLOW_INSECURE_SMTP`, `PROVIDER_TIMEOUT_S`, `LOG_LEVEL`.
+See `.env.example`: `DATABASE_URL`, `DB_NETWORK`, `CONFIG_ENCRYPTION_KEY`, `DLR_BASE_URL`, `NOTIFY_BIND`/`NOTIFY_PORT`, `MESSAGE_RETENTION_DAYS`, `ALLOW_INSECURE_SMTP`, `PROVIDER_TIMEOUT_S`, `LOG_LEVEL`.
 
 ## Run and test
 
+The service has no Postgres of its own: it uses a database in another stack's Postgres (PQTutela's `db`), reached over that stack's Docker network (`DB_NETWORK`, default `pqtutela_db_net`). Create the role and database there once (the commands are at the top of `docker-compose.yml`), and start that stack's `db` before this one. The tables are created on start.
+
 ```bash
-cp .env.example .env                    # set NOTIFY_DB_PASSWORD, CONFIG_ENCRYPTION_KEY, DLR_BASE_URL
+cp .env.example .env                    # set DATABASE_URL, CONFIG_ENCRYPTION_KEY, DLR_BASE_URL
 docker compose up -d --build            # the image build runs the tests against a throwaway Postgres
 ```
 
 Callers on the same host reach the service in either of two ways:
 
 - **Containers** join the `notify_net` Docker network (created by this project) and use `http://notify-service:8000`. PQTutela's relay lists it as an external network in its `docker-compose.yml`.
-- **Sharing another stack's Postgres** instead of `notify-db`: copy `docker-compose.override.example.yml` to `docker-compose.override.yml` (gitignored) and see the comments there.
 - **Host processes** use `http://127.0.0.1:8010`.
 
 The tests run against real Postgres: `TEST_DATABASE_URL`, or a throwaway cluster from a local `initdb`. They mock Jasmin, Inteliquent and Graph with respx, and run real SMTP against aiosmtpd. `docker build --target test .` runs them.
