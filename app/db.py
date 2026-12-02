@@ -2,7 +2,6 @@
 
 import json
 import uuid
-from pathlib import Path
 from typing import Optional
 
 import asyncpg
@@ -10,17 +9,13 @@ import asyncpg
 from .config import settings
 
 _pool: Optional[asyncpg.Pool] = None
-SCHEMA = (Path(__file__).parent / "schema.sql").read_text()
 
 
 async def connect(url: str | None = None, **kwargs) -> asyncpg.Pool:
     global _pool
+    """The tables are tm2-db-migrations' (migration 0028, schema notify of the telemagic database);
+    the notify role's search_path finds them."""
     _pool = await asyncpg.create_pool(url or settings.database_url, min_size=1, max_size=10, **kwargs)
-    async with _pool.acquire() as conn:
-        # One instance applies the schema at a time.
-        async with conn.transaction():
-            await conn.execute("SELECT pg_advisory_xact_lock(7316001)")
-            await conn.execute(SCHEMA)
     return _pool
 
 

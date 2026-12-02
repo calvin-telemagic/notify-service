@@ -1,4 +1,5 @@
--- notify-service's own database. Applied (idempotently) at every start.
+-- The tables for the tests' own Postgres. The real ones are tm2-db-migrations' (migration 0028,
+-- schema notify of the telemagic database): keep this the same as that.
 
 CREATE TABLE IF NOT EXISTS clients (
     id          TEXT        PRIMARY KEY CHECK (id ~ '^[a-z0-9][a-z0-9-]{0,62}$'),

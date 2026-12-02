@@ -11,6 +11,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -30,10 +31,25 @@ def _pg_bin(name: str) -> str | None:
     return candidates[-1] if candidates else None
 
 
+def _make_tables(url: str) -> None:
+    import asyncio
+
+    import asyncpg
+
+    async def go():
+        conn = await asyncpg.connect(url)
+        try:
+            await conn.execute((Path(__file__).parent / "schema.sql").read_text())
+        finally:
+            await conn.close()
+    asyncio.run(go())
+
+
 @pytest.fixture(scope="session")
 def database_url():
     url = os.getenv("TEST_DATABASE_URL")
     if url:
+        _make_tables(url)
         yield url
         return
     initdb, pg_ctl = _pg_bin("initdb"), _pg_bin("pg_ctl")
@@ -49,7 +65,9 @@ def database_url():
                     f"-p {port} -k {data} -c listen_addresses=127.0.0.1 -c fsync=off", "start"],
                    check=True, capture_output=True)
     try:
-        yield f"postgresql://notify@127.0.0.1:{port}/postgres"
+        url = f"postgresql://notify@127.0.0.1:{port}/postgres"
+        _make_tables(url)
+        yield url
     finally:
         subprocess.run([pg_ctl, "-D", data, "-m", "immediate", "stop"], capture_output=True)
         shutil.rmtree(data, ignore_errors=True)

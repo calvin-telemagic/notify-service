@@ -2,7 +2,7 @@
 
 One internal service that sends texts and emails for every TeleMagic or PQTutela service, and keeps **one log of everything sent**.
 
-Clients, their API keys and their provider configs (credentials and sender numbers or addresses) live in notify-service's own Postgres. A caller authenticates with its key, names one of its configs, and gets back the message's id. Every send is logged with the client that made it, and Jasmin delivery receipts are recorded on the same row. Callers don't handle provider credentials and don't write their own logs.
+Clients, their API keys and their provider configs (credentials and sender numbers or addresses) live in TeleMagic 2.0's Postgres (schema `notify` of the `telemagic` database). A caller authenticates with its key, names one of its configs, and gets back the message's id. Every send is logged with the client that made it, and Jasmin delivery receipts are recorded on the same row. Callers don't handle provider credentials and don't write their own logs.
 
 The sending code comes from TeleMagic's existing services:
 
@@ -122,11 +122,11 @@ Jasmin must be able to reach `DLR_BASE_URL`, so bind the port (`NOTIFY_BIND`) to
 
 ## Configuration
 
-See `.env.example`: `DATABASE_URL`, `DB_NETWORK`, `CONFIG_ENCRYPTION_KEY`, `DLR_BASE_URL`, `NOTIFY_BIND`/`NOTIFY_PORT`, `MESSAGE_RETENTION_DAYS`, `ALLOW_INSECURE_SMTP`, `PROVIDER_TIMEOUT_S`, `LOG_LEVEL`.
+See `.env.example`: `DATABASE_URL`, `CONFIG_ENCRYPTION_KEY`, `DLR_BASE_URL`, `NOTIFY_BIND`/`NOTIFY_PORT`, `MESSAGE_RETENTION_DAYS`, `ALLOW_INSECURE_SMTP`, `PROVIDER_TIMEOUT_S`, `LOG_LEVEL`.
 
 ## Run and test
 
-The service has no Postgres of its own: it uses a database in another stack's Postgres (PQTutela's `db`), reached over that stack's Docker network (`DB_NETWORK`, default `pqtutela_db_net`). Create the role and database there once (the commands are at the top of `docker-compose.yml`), and start that stack's `db` before this one. The tables are created on start.
+The service has no Postgres of its own: it uses TeleMagic 2.0's, the `telemagic` database as the `notify` role, at the server's private address. The tables are tm2-db-migrations' (migration 0028, schema `notify`), not made here; its `deploy/roles.sh` makes the role (`NOTIFY_PASSWORD`), lets it write only that schema and sets its `search_path` to `notify`. Moving rows from the old database (PQTutela's `db`): tm2-db-migrations' `scripts/move_notify.sh`, once, with this service stopped. A change to the tables is a new migration there (and the same change to `tests/schema.sql`, which the tests' own Postgres uses).
 
 ```bash
 cp .env.example .env                    # set DATABASE_URL, CONFIG_ENCRYPTION_KEY, DLR_BASE_URL

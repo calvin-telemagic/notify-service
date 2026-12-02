@@ -4,11 +4,10 @@ x-logging: &default-logging
     max-size: "60m"
     max-file: "1"
 
-# The database is another stack's Postgres (PQTutela's "db"); this project
-# runs only the service. Once, in that Postgres:
-#   CREATE ROLE notify LOGIN PASSWORD '...';
-#   CREATE DATABASE notify OWNER notify;
-# notify-service creates its tables itself on start.
+# The database is TeleMagic 2.0's: schema notify of the telemagic database.
+# Its tables are tm2-db-migrations' (migration 0028) and the notify role is
+# its deploy/roles.sh (NOTIFY_PASSWORD; search_path notify). This project
+# runs only the service.
 services:
   notify-service:
     image: ghcr.io/calvin-telemagic/notify-service:${VERSION:-latest}
@@ -20,7 +19,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: "${DATABASE_URL:?DATABASE_URL is required, e.g. postgresql://notify:...@db:5432/notify}"
+      DATABASE_URL: "${DATABASE_URL:?DATABASE_URL is required, e.g. postgresql://notify:...@192.168.10.16:5432/telemagic}"
     # Internal only: bind to a private address, never a public one. Jasmin
     # must reach it here for delivery receipts (DLR_BASE_URL).
     ports:
@@ -32,13 +31,7 @@ services:
       # Callers in other compose projects on this host join notify_net and
       # reach the service as http://notify-service:8000.
       - notify_net
-      # The database's network, created by that stack (PQTutela: only its db
-      # is on it). Start that stack's db first: docker compose up -d db
-      - db_net
 
 networks:
   notify_net:
     name: notify_net
-  db_net:
-    name: "${DB_NETWORK:-pqtutela_db_net}"
-    external: true
